@@ -68,8 +68,19 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
 .tools{display:flex;flex-wrap:wrap;gap:8px}
 .check-list{margin:0;padding-left:20px;font-size:14px}
 .check-list li.ok{color:#2f855a;list-style:"✓ "}.check-list li.ng{color:var(--warn);list-style:"! "}
-.sign-pad{border:2px dashed #cbd5e0;border-radius:10px;background:#fff;touch-action:none;width:100%;max-width:520px;aspect-ratio:3/1;display:block;cursor:crosshair}
-.s-sign{height:12mm;vertical-align:middle}
+.sign-preview{border:2px dashed #cbd5e0;border-radius:10px;background:#fff;width:100%;max-width:520px;aspect-ratio:3/1;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:14px;padding:8px}
+.sign-preview img{max-width:100%;max-height:100%}
+.sign-dlg{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#f3f6fa}
+.sign-dlg[open]{display:flex;flex-direction:column}
+.sign-dlg::backdrop{background:rgba(0,0,0,.5)}
+.sign-dlg header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--navy);color:#fff;font-weight:700}
+.sign-dlg .area{flex:1;position:relative;margin:12px;min-height:0}
+.sign-dlg canvas{position:absolute;inset:0;width:100%;height:100%;background:#fff;border-radius:12px;box-shadow:inset 0 0 0 2px #cbd5e0;touch-action:none;cursor:crosshair}
+.sign-dlg .baseline{position:absolute;left:6%;right:6%;bottom:28%;border-bottom:2px dashed #cbd5e0;pointer-events:none}
+.sign-dlg .baseline::before{content:"ここに署名";position:absolute;left:0;bottom:6px;font-size:13px;color:#a0aec0}
+.sign-dlg footer{display:flex;gap:10px;padding:0 12px calc(12px + env(safe-area-inset-bottom))}
+.sign-dlg footer .btn{flex:1}
+.s-sign{height:12mm;max-width:58mm;object-fit:contain;vertical-align:middle}
 .preview-wrap{overflow-x:auto;background:#cfd8e3;border-radius:var(--r);padding:16px}
 .preview-wrap .page{box-shadow:0 2px 10px rgba(0,0,0,.2);margin:0 auto 16px}
 
@@ -184,10 +195,15 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
         <div class="field"><label for="f-sd">記入日</label><input type="date" id="f-sd" data-k="signDate"></div>
       </div>
       <div class="field" style="margin-top:12px"><span class="lbl">本人署名の方法</span>
-        <div class="chips"><label><input type="radio" name="signMode" value="draw" data-k="signMode">この画面で手書きサイン</label><label><input type="radio" name="signMode" value="paper" data-k="signMode">印刷した紙に手書き</label><label><input type="radio" name="signMode" value="print" data-k="signMode">氏名を文字で印字</label></div>
+        <div class="chips"><label><input type="radio" name="signMode" value="draw" data-k="signMode">手書きサイン</label><label><input type="radio" name="signMode" value="print" data-k="signMode">入力者名を反映</label></div>
         <p class="hint" id="signHint" style="margin-top:6px"></p>
-        <div id="signBox"><canvas class="sign-pad" id="signPad" width="900" height="300" aria-label="署名欄（指・マウスで書く）"></canvas>
-          <button class="btn ghost small" type="button" id="btnSignClear" style="margin-top:6px">書き直す</button></div>
+        <div id="signBox"><button type="button" class="sign-preview" id="signPreview" aria-label="サインを書く"></button>
+          <div class="tools" style="margin-top:6px"><button class="btn primary small" type="button" id="btnSignOpen">サインを書く</button><button class="btn ghost small" type="button" id="btnSignClear">サインを消す</button></div></div>
+        <dialog class="sign-dlg" id="signDlg" aria-label="手書きサイン">
+          <header><span>手書きサイン</span><span style="font-size:12px;font-weight:400">スマホは横向きにすると書きやすくなります</span></header>
+          <div class="area"><canvas id="signPad"></canvas><div class="baseline"></div></div>
+          <footer><button class="btn ghost" type="button" id="dlgCancel">キャンセル</button><button class="btn ghost" type="button" id="dlgClear">消す</button><button class="btn primary" type="button" id="dlgOk">確定</button></footer>
+        </dialog>
       </div>
     </div>
   </section>
@@ -203,10 +219,7 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
       <p class="hint">「PDFで保存」を押し、印刷画面で送信先を<b>「PDFに保存」</b>（iPhoneは共有→「プリント」→ピンチで拡大→共有）にしてください。用紙A4・倍率100%・余白なし推奨。</p>
       <div class="tools">
         <button class="btn primary small" type="button" id="btnPrint">PDFで保存（印刷）</button>
-        <button class="btn ghost small" type="button" id="btnExport">データ書き出し(.json)</button>
-        <button class="btn ghost small" type="button" id="btnImport">データ読み込み</button>
         <button class="btn ghost small" type="button" id="btnClear">全消去</button>
-        <input type="file" id="fileImport" accept=".json,application/json" hidden>
       </div>
     </div>
     <div class="preview-wrap" id="sheet"></div>
@@ -243,7 +256,7 @@ const STEPS = [...document.querySelectorAll('.step')];
 
 /* ================= State ================= */
 const blank = () => ({periodFrom:'',periodTo:'',dept:'',name:'',evalDate:'',empType:'',job:'',gradeType:'',gradeG:'',gradeGo:'',gradeP:'',role:'',
-  q1:'',q2:'',q3:'',criteria:'',ratings:Array.from({length:5},()=>({score:'',points:'',reason:''})),q5:'',q6:'',career:[],careerOther:'',careerNote:'',signDate:'',signMode:'paper',signImg:''});
+  q1:'',q2:'',q3:'',criteria:'',ratings:Array.from({length:5},()=>({score:'',points:'',reason:''})),q5:'',q6:'',career:[],careerOther:'',careerNote:'',signDate:'',signMode:'draw',signImg:''});
 const store = {
   load(){ try{ const s = JSON.parse(localStorage.getItem(STORAGE_KEY)); return s ? sanitize(s) : null; }catch{ return null; } },
   save(d){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); return true; }catch{ return false; } },
@@ -268,7 +281,7 @@ function sanitize(src){
   });
   if (d.criteria && !CRITERIA[d.criteria]) d.criteria = '';
   if (src.signPrint === true && !src.signMode) d.signMode = 'print';
-  if (!['draw','paper','print'].includes(d.signMode)) d.signMode = 'paper';
+  if (!['draw','print'].includes(d.signMode)) d.signMode = 'draw';
   if (!/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(d.signImg) || d.signImg.length > 400000) d.signImg = '';
   return d;
 }
@@ -289,29 +302,60 @@ const defaultCriteria = () => {
   return state.empType === 'パートタイマー等' ? 'commonP' : state.empType ? 'commonF' : '';
 };
 
-/* ================= Component: signature pad ================= */
+/* ================= Component: signature pad (full-screen dialog) ================= */
 const signPad = (() => {
-  const cv = document.getElementById('signPad'), ctx = cv.getContext('2d');
-  let drawing = false, last = null, dirty = false;
-  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
-  const clear = () => ctx.clearRect(0, 0, cv.width, cv.height);
-  function load(){
-    clear();
-    if (!state.signImg) return;
-    const img = new Image(); img.onload = () => { clear(); ctx.drawImage(img, 0, 0, cv.width, cv.height); }; img.src = state.signImg;
+  const dlg = document.getElementById('signDlg'), cv = document.getElementById('signPad'), ctx = cv.getContext('2d');
+  const LW = 4;                       // stroke width (CSS px)
+  let strokes = [], cur = null;       // strokes: arrays of [x,y] in CSS px
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  function paint(c, list, dx = 0, dy = 0, k = 1){
+    c.lineWidth = LW * k; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = '#111';
+    list.forEach(st => { c.beginPath(); st.forEach(([x, y], i) => i ? c.lineTo((x - dx) * k, (y - dy) * k) : c.moveTo((x - dx) * k, (y - dy) * k));
+      if (st.length === 1) c.lineTo((st[0][0] - dx) * k + .1, (st[0][1] - dy) * k); c.stroke(); });
   }
-  cv.addEventListener('pointerdown', e => { drawing = true; last = pos(e); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+  function fit(){
+    const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+    ctx.setTransform(d, 0, 0, d, 0, 0); paint(ctx, strokes);
+  }
+  /* Crop to ink and export PNG (keeps PDF signature large regardless of screen shape) */
+  function exportPng(){
+    const pts = strokes.flat(); if (!pts.length) return '';
+    const pad = LW * 2, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x0, h = Math.max(...ys) + pad - y0;
+    const k = Math.min(2, 900 / w, 300 / h), o = document.createElement('canvas');
+    o.width = Math.ceil(w * k); o.height = Math.ceil(h * k);
+    paint(o.getContext('2d'), strokes, x0, y0, k);
+    return o.toDataURL('image/png');
+  }
+  function preview(){
+    const box = document.getElementById('signPreview');
+    document.getElementById('btnSignOpen').textContent = state.signImg ? 'サインを書き直す' : 'サインを書く';
+    box.innerHTML = state.signImg ? `<img src="${state.signImg}" alt="署名">` : 'タップ／クリックしてサインを書く';
+  }
+  function open(){ strokes = []; dlg.showModal(); requestAnimationFrame(fit); }
+  function close(save){
+    if (save) { state.signImg = exportPng(); persist(); preview(); }
+    dlg.close();
+  }
+  cv.addEventListener('pointerdown', e => { cur = [pos(e)]; strokes.push(cur); cv.setPointerCapture(e.pointerId); paint(ctx, [cur]); e.preventDefault(); });
   cv.addEventListener('pointermove', e => {
-    if (!drawing) return;
-    const p = pos(e);
-    ctx.lineWidth = 6; ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
-    ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke();
-    last = p; dirty = true;
+    if (!cur) return;
+    const p = pos(e), l = cur[cur.length - 1]; cur.push(p);
+    ctx.lineWidth = LW; ctx.lineCap = 'round'; ctx.strokeStyle = '#111';
+    ctx.beginPath(); ctx.moveTo(...l); ctx.lineTo(...p); ctx.stroke();
   });
-  const end = () => { if (!drawing) return; drawing = false; if (dirty) { state.signImg = cv.toDataURL('image/png'); dirty = false; persist(); } };
+  const end = () => { cur = null; };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-  document.getElementById('btnSignClear').onclick = () => { clear(); state.signImg = ''; persist(); };
-  return {load};
+  window.addEventListener('resize', () => dlg.open && fit());
+  dlg.addEventListener('cancel', e => { e.preventDefault(); close(false); });
+  document.getElementById('dlgOk').onclick = () => close(true);
+  document.getElementById('dlgCancel').onclick = () => close(false);
+  document.getElementById('dlgClear').onclick = () => { strokes = []; fit(); };
+  document.getElementById('btnSignOpen').onclick = open;
+  document.getElementById('signPreview').onclick = open;
+  document.getElementById('btnSignClear').onclick = () => { state.signImg = ''; persist(); preview(); };
+  return {load: preview};
 })();
 
 /* ================= Persist ================= */
@@ -338,9 +382,8 @@ function renderChoices(){
   $('#gradeG').style.display = state.gradeType === 'G' ? '' : 'none';
   $('#gradeP').style.display = state.gradeType === 'P' ? '' : 'none';
   $('#signBox').style.display = state.signMode === 'draw' ? '' : 'none';
-  $('#signHint').textContent = {draw:'下の枠に指（スマホ）やマウス（PC）でサインしてください。PDFの署名欄に反映されます。',
-    paper:'PDFの署名欄は空欄で出力されます。印刷してからペンで署名してください。',
-    print:'PDFの署名欄に氏名（基本情報で入力したもの）が文字で入ります。'}[state.signMode];
+  $('#signHint').textContent = {draw:'「サインを書く」を押すと大きな画面が開きます。指（スマホ）やマウス（PC）でサインし「確定」を押すと、PDFの署名欄に反映されます。',
+    print:'基本情報で入力した氏名が、そのままPDFの署名欄に入ります。'}[state.signMode];
   if (state.signMode === 'draw') signPad.load();
 }
 function $$(s, r = document){ return [...r.querySelectorAll(s)]; }
@@ -508,22 +551,6 @@ function doPrint(){
   window.print();
   document.title = prev;
 }
-function exportJson(){
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}));
-  a.download = `自己評価データ_${state.name || '未記入'}.json`;
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-function importJson(file){
-  if (!file) return;
-  if (file.size > 1e6) return alert('ファイルが大きすぎます。');
-  const fr = new FileReader();
-  fr.onload = () => {
-    try { state = sanitize(JSON.parse(fr.result)); refresh(); persist(); alert('読み込みました。'); }
-    catch { alert('読み込めませんでした（形式が違います）。'); }
-  };
-  fr.readAsText(file);
-}
 function refresh(){ bindValues(); renderChoices(); go(step); }
 
 document.addEventListener('input', onInput);
@@ -532,9 +559,6 @@ $('#stepNav').addEventListener('click', e => { const b = e.target.closest('[data
 $('#btnPrev').onclick = () => go(step - 1);
 $('#btnNext').onclick = () => step === STEPS.length - 1 ? doPrint() : go(step + 1);
 $('#btnPrint').onclick = doPrint;
-$('#btnExport').onclick = exportJson;
-$('#btnImport').onclick = () => $('#fileImport').click();
-$('#fileImport').onchange = e => { importJson(e.target.files[0]); e.target.value = ''; };
 $('#btnClear').onclick = () => { if (confirm('入力内容をすべて消去します。よろしいですか？')) { store.clear(); state = blank(); refresh(); go(0); } };
 window.addEventListener('beforeprint', renderSheet);
 window.addEventListener('pagehide', () => store.save(state));
