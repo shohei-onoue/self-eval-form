@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>自己評価シート入力</title>
 <style>
-:root{--navy:#1F4E79;--light:#D9EAF7;--line:#B7B7B7;--text:#222;--muted:#666;--bg:#f3f6fa;--card:#fff;--accent:#2b6cb0;--warn:#b45309;--r:12px}
+:root{color-scheme:light;--navy:#1F4E79;--light:#D9EAF7;--line:#B7B7B7;--text:#222;--muted:#666;--bg:#f3f6fa;--card:#fff;--accent:#2b6cb0;--warn:#b45309;--r:12px}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Hiragino Sans","Yu Gothic UI","Yu Gothic","Meiryo",sans-serif;color:var(--text);background:var(--bg);line-height:1.6}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -81,6 +82,12 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
 .sign-dlg footer{display:flex;gap:10px;padding:0 12px calc(12px + env(safe-area-inset-bottom))}
 .sign-dlg footer .btn{flex:1}
 .s-sign{height:12mm;max-width:58mm;object-fit:contain;vertical-align:middle}
+.pdf-dlg{border:0;border-radius:var(--r);padding:20px;width:min(92vw,420px);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.pdf-dlg::backdrop{background:rgba(0,0,0,.45)}
+.pdf-dlg h2{margin:0 0 8px;font-size:17px;color:var(--navy)}
+.pdf-dlg p{font-size:14px;margin:0 0 14px;white-space:pre-line;word-break:break-all}
+.pdf-dlg .tools .btn{flex:1 1 auto}
+.capturing .page{zoom:1!important;box-shadow:none!important}
 .preview-wrap{overflow-x:auto;background:#cfd8e3;border-radius:var(--r);padding:16px}
 .preview-wrap .page{box-shadow:0 2px 10px rgba(0,0,0,.2);margin:0 auto 16px}
 
@@ -98,8 +105,8 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
 .s-note{font-size:8pt;color:#404040;margin:2mm 0 3mm}
 .s-h{color:var(--navy);font-weight:700;font-size:10.5pt;margin:4mm 0 1.5mm}
 .s-h.plain{font-weight:400}
-.s-lines{--lh:7mm;line-height:var(--lh);white-space:pre-wrap;word-break:break-all;width:100%;padding:0 1mm;
-  background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--lh) - .3mm),var(--line) calc(var(--lh) - .3mm),var(--line) var(--lh))}
+.s-lines{--lh:7mm;background-color:#fff;line-height:var(--lh);white-space:pre-wrap;word-break:break-all;width:100%;padding:0 1mm;
+  background-image:linear-gradient(to bottom,#fff 0%,#fff 95.5%,#B7B7B7 95.5%,#B7B7B7 100%);background-size:100% var(--lh);background-repeat:repeat}
 .s-head th{background:var(--navy);color:#fff;font-weight:700;text-align:center}
 .s-scale{width:66%;margin:0 auto}
 .s-scale td:first-child{text-align:center;width:16%}
@@ -117,13 +124,15 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
 
 @media screen and (max-width:900px){.preview-wrap .page{zoom:.55}}
 @media print{
-  @page{size:A4;margin:0}
+  @page{size:A4;margin:0}  /* margin 0 = browser header/footer (URL, date, page no.) are not printed */
   body{background:#fff}
   .app-header,main>.step:not(#step-preview),.footer-nav,#step-preview>.card{display:none!important}
   main{padding:0;max-width:none}
   #step-preview{display:block!important}
   .preview-wrap{background:none;padding:0;overflow:visible}
-  .preview-wrap .page{box-shadow:none;margin:0;zoom:1;page-break-after:always;break-after:page}
+  .preview-wrap .page{box-shadow:none;margin:0;zoom:1;width:auto;min-height:0;padding:12mm 14mm;page-break-after:always;break-after:page}
+  .page .pfoot{position:static;margin-top:8mm}
+  html,body{background:#fff!important;color:#222!important}
   .preview-wrap .page:last-child{page-break-after:auto;break-after:auto}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -216,15 +225,25 @@ details summary{cursor:pointer;color:var(--accent);font-size:13px}
     </div>
     <div class="card">
       <h2>PDF出力</h2>
-      <p class="hint">「PDFで保存」を押し、印刷画面で送信先を<b>「PDFに保存」</b>（iPhoneは共有→「プリント」→ピンチで拡大→共有）にしてください。用紙A4・倍率100%・余白なし推奨。</p>
+      <p class="hint">「PDFで保存」を押すとPDFファイルを作成し、保存先を選べます（PC：保存場所を選ぶ画面／スマホ：共有メニューから「ファイルに保存」など）。※PDF作成にはインターネット接続が必要です。</p>
       <div class="tools">
-        <button class="btn primary small" type="button" id="btnPrint">PDFで保存（印刷）</button>
+        <button class="btn primary small" type="button" id="btnPrint">PDFで保存</button>
         <button class="btn ghost small" type="button" id="btnClear">全消去</button>
       </div>
     </div>
     <div class="preview-wrap" id="sheet"></div>
   </section>
 </main>
+
+<dialog class="pdf-dlg" id="pdfDlg" aria-label="PDFで保存">
+  <h2>PDFで保存</h2>
+  <p id="pdfMsg"></p>
+  <div class="tools">
+    <button class="btn primary" type="button" id="pdfSave" hidden>保存先を選んで保存</button>
+    <button class="btn ghost" type="button" id="pdfPrint" hidden>印刷画面から保存</button>
+    <button class="btn ghost" type="button" id="pdfClose">閉じる</button>
+  </div>
+</dialog>
 
 <div class="footer-nav"><div class="in">
   <button class="btn ghost" type="button" id="btnPrev">戻る</button>
@@ -547,18 +566,92 @@ function onInput(e){
 function doPrint(){
   renderSheet();
   const prev = document.title;
-  document.title = `自己評価シート_${state.name || '未記入'}_${(state.evalDate || today()).replace(/-/g,'')}`;
+  document.title = fileBase();
   window.print();
   document.title = prev;
 }
+const fileBase = () => `自己評価シート_${state.name || '未記入'}`.replace(/[\\/:*?"<>|\s]+/g, '');
+
+/* ================= Component: PDF export (html2canvas + jsPDF, loaded on demand) ================= */
+const pdfExport = (() => {
+  const LIBS = [
+    ['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js','sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H'],
+    ['https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js','sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk'],
+  ];
+  const dlg = $('#pdfDlg'), msg = $('#pdfMsg'), bSave = $('#pdfSave'), bPrint = $('#pdfPrint');
+  let libs = null, file = null;
+  const load = ([src, integrity]) => new Promise((ok, ng) => {
+    const el = document.createElement('script');
+    Object.assign(el, {src, integrity, crossOrigin: 'anonymous', onload: ok, onerror: () => ng(new Error('load'))});
+    document.head.append(el);
+  });
+  const loadLibs = () => libs ||= Promise.all(LIBS.map(load)).catch(e => { libs = null; throw e; });
+  const ui = (text, save = false, print = false) => { msg.textContent = text; bSave.hidden = !save; bPrint.hidden = !print; };
+
+  async function build(){
+    renderSheet();
+    await loadLibs();
+    const pdf = new window.jspdf.jsPDF({unit: 'mm', format: 'a4', compress: true});
+    const sheet = $('#sheet');
+    sheet.classList.add('capturing');
+    try {
+      const pages = $$('.page', sheet);
+      for (const [i, pg] of pages.entries()) {
+        const cv = await html2canvas(pg, {scale: 2, backgroundColor: '#ffffff', windowWidth: 1200, logging: false});
+        const r = Math.min(210 / cv.width, 297 / cv.height), w = cv.width * r, h = cv.height * r;
+        if (i) pdf.addPage();
+        pdf.addImage(cv.toDataURL('image/jpeg', .92), 'JPEG', (210 - w) / 2, 0, w, h);
+      }
+    } finally { sheet.classList.remove('capturing'); }
+    return new File([pdf.output('blob')], fileBase() + '.pdf', {type: 'application/pdf'});
+  }
+  /* PC: save dialog -> mobile: share sheet ("ファイルに保存" etc.) -> fallback: download */
+  async function save(f){
+    if (window.showSaveFilePicker) {
+      try {
+        const h = await showSaveFilePicker({suggestedName: f.name, types: [{description: 'PDF', accept: {'application/pdf': ['.pdf']}}]});
+        const w = await h.createWritable(); await w.write(f); await w.close(); return 'saved';
+      } catch (e) { if (e.name === 'AbortError') return 'cancel'; }
+    }
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({files: [f]})) {
+      try { await navigator.share({files: [f], title: f.name}); return 'saved'; }
+      catch (e) { if (e.name === 'AbortError') return 'cancel'; }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([f], {type: "application/pdf"})); a.download = f.name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    return 'download';
+  }
+  async function open(){
+    file = null;
+    ui('PDFを作成しています…');
+    dlg.showModal();
+    try {
+      file = await build();
+      ui(`PDFができました。\n${file.name}`, true);
+      bSave.textContent = '保存先を選んで保存';
+    } catch {
+      ui('PDFを作成できませんでした。\nインターネット接続を確認してもう一度お試しいただくか、印刷画面から「PDFに保存」してください。', false, true);
+    }
+  }
+  bSave.onclick = async () => {   // separate tap = fresh user gesture (required by share / save dialog)
+    const r = await save(file);
+    ui({saved: `保存しました。\n${file.name}`, cancel: `保存をキャンセルしました。\n${file.name}`, download: `ダウンロードフォルダに保存しました。\n${file.name}`}[r]
+       + '\n\n別の場所にも保存する場合は「もう一度保存」、内容を直す場合は「閉じる」で修正してから再度「PDFで保存」を押してください。', true);
+    bSave.textContent = r === 'cancel' ? '保存先を選んで保存' : 'もう一度保存';
+  };
+  bPrint.onclick = () => { dlg.close(); doPrint(); };
+  $('#pdfClose').onclick = () => dlg.close();
+  return {open};
+})();
 function refresh(){ bindValues(); renderChoices(); go(step); }
 
 document.addEventListener('input', onInput);
 document.addEventListener('change', onInput);
 $('#stepNav').addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) go(+b.dataset.step); });
 $('#btnPrev').onclick = () => go(step - 1);
-$('#btnNext').onclick = () => step === STEPS.length - 1 ? doPrint() : go(step + 1);
-$('#btnPrint').onclick = doPrint;
+$('#btnNext').onclick = () => step === STEPS.length - 1 ? pdfExport.open() : go(step + 1);
+$('#btnPrint').onclick = () => pdfExport.open();
 $('#btnClear').onclick = () => { if (confirm('入力内容をすべて消去します。よろしいですか？')) { store.clear(); state = blank(); refresh(); go(0); } };
 window.addEventListener('beforeprint', renderSheet);
 window.addEventListener('pagehide', () => store.save(state));
