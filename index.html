@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>自己評価シート入力</title>
+<style>
+:root{--navy:#1F4E79;--light:#D9EAF7;--line:#B7B7B7;--text:#222;--muted:#666;--bg:#f3f6fa;--card:#fff;--accent:#2b6cb0;--warn:#b45309;--r:12px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Yu Gothic UI","Yu Gothic","Meiryo",sans-serif;color:var(--text);background:var(--bg);line-height:1.6}
+button,input,select,textarea{font:inherit;color:inherit}
+
+/* ===== App (screen) ===== */
+.app-header{position:sticky;top:0;z-index:10;background:var(--navy);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.app-header .bar{max-width:860px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
+.app-header h1{font-size:16px;margin:0;flex:1}
+.save-state{font-size:12px;opacity:.85}
+.steps{max-width:860px;margin:0 auto;display:flex;overflow-x:auto;padding:0 8px 8px;gap:6px}
+.steps button{flex:1 0 auto;border:0;border-radius:999px;padding:6px 12px;background:rgba(255,255,255,.15);color:#fff;font-size:13px;cursor:pointer;white-space:nowrap}
+.steps button.on{background:#fff;color:var(--navy);font-weight:700}
+.steps button.done::after{content:" ✓"}
+main{max-width:860px;margin:0 auto;padding:16px 16px 110px}
+.step{display:none}.step.on{display:block}
+.card{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card h2{font-size:17px;color:var(--navy);margin:0 0 4px}
+.hint{font-size:13px;color:var(--muted);margin:0 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+.field label,.field .lbl{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+.req::after{content:"必須";font-size:10px;background:#e53e3e;color:#fff;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:1px}
+input[type=text],input[type=date],input[type=month],input[type=number],select,textarea{width:100%;border:1px solid #cbd5e0;border-radius:8px;padding:9px 10px;background:#fff}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent}
+textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1;min-width:0}.grid>*{min-width:0}.row .sep{flex:0 0 auto;color:var(--muted)}
+.count{font-size:12px;color:var(--muted);text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:inline-flex;align-items:center;gap:6px;border:1px solid #cbd5e0;border-radius:999px;padding:6px 14px;cursor:pointer;font-size:14px;font-weight:400;margin:0;background:#fff;user-select:none}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips label:has(input:checked){background:var(--navy);border-color:var(--navy);color:#fff}
+.chips label:has(input:focus-visible){outline:2px solid var(--accent)}
+.chips label.disabled{opacity:.4;pointer-events:none}
+.notice{background:#fff8e6;border-left:4px solid #f0b429;padding:10px 12px;border-radius:6px;font-size:13px;margin-bottom:14px}
+.rate-item{border:1px solid #e2e8f0;border-radius:10px;padding:14px;margin-bottom:12px}
+.rate-item h3{margin:0 0 8px;font-size:15px}
+.rate-item h3 small{color:var(--muted);font-weight:400}
+.rates{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}
+.rates label{display:flex;flex-direction:column;align-items:center;border:1px solid #cbd5e0;border-radius:8px;padding:6px 2px;cursor:pointer;font-size:11px;text-align:center;line-height:1.3;background:#fff}
+.rates label b{font-size:18px}
+.rates input{position:absolute;opacity:0;pointer-events:none}
+.rates label:has(input:checked){background:var(--navy);color:#fff;border-color:var(--navy)}
+.rates label:has(input:focus-visible){outline:2px solid var(--accent)}
+.pts{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.pts span{font-size:13px;font-weight:700;white-space:nowrap}
+.pts input[type=range]{flex:1;accent-color:var(--navy);height:28px}
+.pts output{min-width:72px;text-align:right;font-weight:700;color:var(--navy)}
+.pts output.unset{color:var(--muted);font-weight:400}
+.total{position:sticky;bottom:70px;background:var(--navy);color:#fff;border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;font-weight:700}
+.scale{width:100%;border-collapse:collapse;font-size:13px}
+.scale td{border-bottom:1px solid #edf2f7;padding:4px 6px}.scale td:first-child{width:40px;text-align:center;font-weight:700;color:var(--navy)}
+details summary{cursor:pointer;color:var(--accent);font-size:13px}
+.footer-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e2e8f0;z-index:10}
+.footer-nav .in{max-width:860px;margin:0 auto;padding:10px 16px;display:flex;gap:10px}
+.btn{border:0;border-radius:10px;padding:11px 18px;font-weight:700;cursor:pointer;background:#e2e8f0}
+.btn.primary{background:var(--navy);color:#fff;flex:1}
+.btn.ghost{background:transparent;border:1px solid #cbd5e0}
+.btn.small{padding:7px 12px;font-size:13px;font-weight:400}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.check-list{margin:0;padding-left:20px;font-size:14px}
+.check-list li.ok{color:#2f855a;list-style:"✓ "}.check-list li.ng{color:var(--warn);list-style:"! "}
+.sign-pad{border:2px dashed #cbd5e0;border-radius:10px;background:#fff;touch-action:none;width:100%;max-width:520px;aspect-ratio:3/1;display:block;cursor:crosshair}
+.s-sign{height:12mm;vertical-align:middle}
+.preview-wrap{overflow-x:auto;background:#cfd8e3;border-radius:var(--r);padding:16px}
+.preview-wrap .page{box-shadow:0 2px 10px rgba(0,0,0,.2);margin:0 auto 16px}
+
+/* ===== Sheet (company form reproduction) ===== */
+.page{width:210mm;min-height:297mm;padding:14mm 16mm 16mm;background:#fff;position:relative;font-size:9.5pt;color:#222;line-height:1.5}
+.page .pfoot{position:absolute;bottom:7mm;left:0;right:0;text-align:center;font-size:7.5pt;color:#666}
+.s-co{text-align:center;font-weight:700;font-size:10.5pt;margin:0}
+.s-title{text-align:center;color:var(--navy);font-size:18pt;font-weight:700;margin:2mm 0 0}
+.s-sub{text-align:center;font-size:8.5pt;color:#404040;margin:1mm 0 3mm}
+.s-band{height:5mm;background:var(--navy);margin-bottom:4mm}
+.s-tbl{width:100%;border-collapse:collapse;table-layout:fixed}
+.s-tbl th,.s-tbl td{border:1px solid #999;padding:1.6mm 2mm;vertical-align:middle;word-break:break-all}
+.s-info th{background:var(--light);color:var(--navy);font-weight:400;text-align:left;width:16%}
+.s-info td{width:34%;height:9mm;font-size:9pt}
+.s-note{font-size:8pt;color:#404040;margin:2mm 0 3mm}
+.s-h{color:var(--navy);font-weight:700;font-size:10.5pt;margin:4mm 0 1.5mm}
+.s-h.plain{font-weight:400}
+.s-lines{--lh:7mm;line-height:var(--lh);white-space:pre-wrap;word-break:break-all;width:100%;padding:0 1mm;
+  background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--lh) - .3mm),var(--line) calc(var(--lh) - .3mm),var(--line) var(--lh))}
+.s-head th{background:var(--navy);color:#fff;font-weight:700;text-align:center}
+.s-scale{width:66%;margin:0 auto}
+.s-scale td:first-child{text-align:center;width:16%}
+.s-eval td{height:11mm;font-size:8.5pt}
+.s-eval td.c{text-align:center;font-size:11pt}
+.s-eval td.n{text-align:center;font-size:11pt}
+.s-box{font-family:"Segoe UI Symbol","Hiragino Sans",sans-serif}
+.s-crit td{vertical-align:top;width:50%;padding:2mm 3mm}
+.s-crit b{color:var(--navy);display:block;margin-bottom:1.5mm}
+.s-crit ol{margin:0;padding-left:5mm;font-size:8.5pt}
+.s-small{font-size:8pt;margin:2mm 0 4mm}
+.s-ul{display:inline-block;border-bottom:1px solid #222;min-width:8mm;text-align:center;padding:0 2mm}
+.s-career{font-size:9pt}
+.s-career span{margin-right:4mm;white-space:nowrap}
+
+@media screen and (max-width:900px){.preview-wrap .page{zoom:.55}}
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff}
+  .app-header,main>.step:not(#step-preview),.footer-nav,#step-preview>.card{display:none!important}
+  main{padding:0;max-width:none}
+  #step-preview{display:block!important}
+  .preview-wrap{background:none;padding:0;overflow:visible}
+  .preview-wrap .page{box-shadow:none;margin:0;zoom:1;page-break-after:always;break-after:page}
+  .preview-wrap .page:last-child{page-break-after:auto;break-after:auto}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="bar"><h1>自己評価シート Ver.2.0 入力</h1><span class="save-state" id="saveState">自動保存</span></div>
+  <nav class="steps" id="stepNav"></nav>
+</header>
+
+<main id="form">
+  <!-- STEP 1 -->
+  <section class="step" id="step-basic" data-title="基本情報">
+    <div class="card">
+      <h2>基本情報</h2>
+      <p class="hint">入力内容はこの端末のブラウザに自動保存されます。</p>
+      <div class="grid">
+        <div class="field"><span class="lbl req">評価期間</span>
+          <div class="row"><input type="month" data-k="periodFrom" placeholder="2026-04" aria-label="評価期間 開始"><span class="sep">～</span><input type="month" data-k="periodTo" placeholder="2026-09" aria-label="評価期間 終了"></div></div>
+        <div class="field"><label class="req" for="f-dept">所属</label><input type="text" id="f-dept" data-k="dept" placeholder="例：〇〇事業所"></div>
+        <div class="field"><label class="req" for="f-name">氏名</label><input type="text" id="f-name" data-k="name" autocomplete="name"></div>
+        <div class="field"><label class="req" for="f-evalDate">評価日</label><input type="date" id="f-evalDate" data-k="evalDate"></div>
+        <div class="field"><span class="lbl req">雇用区分</span>
+          <div class="chips" data-radio="empType"><label><input type="radio" name="empType" value="正社員" data-k="empType">正社員</label><label><input type="radio" name="empType" value="パートタイマー等" data-k="empType">パートタイマー等</label></div></div>
+        <div class="field"><span class="lbl req">職種</span>
+          <div class="chips" id="jobChips"></div></div>
+        <div class="field"><span class="lbl">等級</span>
+          <div class="chips" style="margin-bottom:6px"><label><input type="radio" name="gradeType" value="G" data-k="gradeType">G（正社員）</label><label><input type="radio" name="gradeType" value="P" data-k="gradeType">P（パート等）</label></div>
+          <div class="row" id="gradeG"><input type="text" inputmode="numeric" data-k="gradeG" placeholder="G等級" aria-label="G等級"><span class="sep">-</span><input type="text" inputmode="numeric" data-k="gradeGo" placeholder="号俸" aria-label="号俸"><span class="sep">号俸</span></div>
+          <div class="row" id="gradeP"><input type="text" data-k="gradeP" placeholder="P等級" aria-label="P等級"></div></div>
+        <div class="field"><label for="f-role">役職・役割</label><input type="text" id="f-role" data-k="role"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="step" id="step-review" data-title="振り返り">
+    <div class="notice">【記入の考え方】評価期間中の具体的な事実・行動を振り返り、成果だけでなく、成長・課題・組織への貢献を記入してください。パートタイマー等は、勤務日数・勤務時間・担当業務・業務機会の範囲を踏まえて振り返ります。</div>
+    <div class="card"><h2>1. この半年で最も成果を上げたこと・価値を提供できたこと</h2><p class="hint">何を・どのように行い・どんな結果（数字・声）につながったか</p><textarea data-k="q1" data-max="400"></textarea></div>
+    <div class="card"><h2>2. この半年で成長したこと・できるようになったこと</h2><p class="hint">以前との比較で具体的に</p><textarea data-k="q2" data-max="300"></textarea></div>
+    <div class="card"><h2>3. 課題・改善したいこと</h2><p class="hint">課題とその原因、改善の方向性</p><textarea data-k="q3" data-max="300"></textarea></div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="step" id="step-eval" data-title="職種別評価">
+    <div class="card">
+      <h2>4. 職種別自己評価</h2>
+      <p class="hint">職種に応じた評価項目①～⑤が自動で設定されます。各項目の段階を選び、スライダーで配点（満点）に対する自己採点を付け、具体的な実績・根拠を記入してください。段階を選ぶと目安の点数が自動で入ります。</p>
+      <div class="field" style="margin-bottom:12px"><label for="f-criteria">適用する評価基準</label><select id="f-criteria" data-k="criteria"></select>
+        <p class="hint" style="margin-top:4px">※職種別基準が定められている場合は職種別基準を優先します。管理職評価は正社員人事制度上の管理職として任命された者に適用します。</p></div>
+      <details style="margin-bottom:12px"><summary>評価尺度を表示</summary><table class="scale" id="scaleTbl"></table></details>
+      <div id="rateList"></div>
+    </div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="step" id="step-goal" data-title="目標・希望">
+    <div class="card"><h2>5. 次の半年で挑戦したいこと・目標</h2><p class="hint">いつまでに・何を・どの水準まで</p><textarea data-k="q5" data-max="200"></textarea></div>
+    <div class="card"><h2>6. 会社・上司に期待する支援、必要な研修・資格</h2><textarea data-k="q6" data-max="100" style="min-height:70px"></textarea></div>
+    <div class="card"><h2>7. キャリア希望・役割希望</h2><p class="hint">該当するものをすべて選択</p>
+      <div class="chips" id="careerChips"></div>
+      <div class="field" id="careerOtherBox" style="margin-top:10px"><label for="f-co">その他（内容）</label><input type="text" id="f-co" data-k="careerOther"></div>
+      <div class="field" style="margin-top:10px"><label for="f-cn">補足（任意）</label><input type="text" id="f-cn" data-k="careerNote"></div>
+    </div>
+    <div class="card"><h2>本人確認</h2>
+      <div class="grid">
+        <div class="field"><label for="f-sd">記入日</label><input type="date" id="f-sd" data-k="signDate"></div>
+      </div>
+      <div class="field" style="margin-top:12px"><span class="lbl">本人署名の方法</span>
+        <div class="chips"><label><input type="radio" name="signMode" value="draw" data-k="signMode">この画面で手書きサイン</label><label><input type="radio" name="signMode" value="paper" data-k="signMode">印刷した紙に手書き</label><label><input type="radio" name="signMode" value="print" data-k="signMode">氏名を文字で印字</label></div>
+        <p class="hint" id="signHint" style="margin-top:6px"></p>
+        <div id="signBox"><canvas class="sign-pad" id="signPad" width="900" height="300" aria-label="署名欄（指・マウスで書く）"></canvas>
+          <button class="btn ghost small" type="button" id="btnSignClear" style="margin-top:6px">書き直す</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 5 -->
+  <section class="step" id="step-preview" data-title="確認・PDF">
+    <div class="card">
+      <h2>入力チェック</h2>
+      <ul class="check-list" id="checkList"></ul>
+    </div>
+    <div class="card">
+      <h2>PDF出力</h2>
+      <p class="hint">「PDFで保存」を押し、印刷画面で送信先を<b>「PDFに保存」</b>（iPhoneは共有→「プリント」→ピンチで拡大→共有）にしてください。用紙A4・倍率100%・余白なし推奨。</p>
+      <div class="tools">
+        <button class="btn primary small" type="button" id="btnPrint">PDFで保存（印刷）</button>
+        <button class="btn ghost small" type="button" id="btnExport">データ書き出し(.json)</button>
+        <button class="btn ghost small" type="button" id="btnImport">データ読み込み</button>
+        <button class="btn ghost small" type="button" id="btnClear">全消去</button>
+        <input type="file" id="fileImport" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div class="preview-wrap" id="sheet"></div>
+  </section>
+</main>
+
+<div class="footer-nav"><div class="in">
+  <button class="btn ghost" type="button" id="btnPrev">戻る</button>
+  <button class="btn primary" type="button" id="btnNext">次へ</button>
+</div></div>
+
+<script>
+(() => {
+'use strict';
+/* ================= Master data ================= */
+const COMPANY = '株式会社 OLDROOKIE';
+const STORAGE_KEY = 'oldrookie-self-eval-v2';
+const SCALE = [[5,'期待を大きく上回る水準で発揮できた','大きく上回る'],[4,'期待を上回る水準で発揮できた','上回る'],[3,'期待される水準を満たした','満たした'],[2,'一部改善が必要','一部改善'],[1,'改善・支援が必要','要支援']];
+const CRITERIA = {
+  jimu:   ['事務',[['業務品質（正確性・期限遵守）',30],['生産性・改善提案',20],['DX・IT活用',15],['組織貢献・教育',15],['行動評価',20]]],
+  se:     ['SE',[['技術力・品質',30],['プロジェクト成果',30],['顧客・社内貢献',15],['教育・組織貢献',10],['挑戦・改善',15]]],
+  kaigo:  ['訪問介護',[['介護技術・専門能力',25],['サービス品質・利用者満足',25],['業務成果・緊急対応',20],['教育・組織貢献',15],['行動評価・理念実践',15]]],
+  kango:  ['訪問看護',[['看護技術・専門能力',25],['利用者満足・サービス品質',25],['業績・訪問実績',20],['教育・組織貢献',15],['行動評価・理念実践',15]]],
+  reha:   ['訪問リハビリ',[['リハビリ技術・専門能力',25],['利用者満足・サービス品質',25],['業績・訪問実績',20],['教育・組織貢献',15],['行動評価・理念実践',15]]],
+  kanri:  ['管理職（正社員のみ）',[['部門業績',30],['人材育成',20],['組織運営',20],['利益管理',15],['理念実践',15]]],
+  commonF:['共通評価基準（正社員）',[['専門能力',25],['業績・成果',30],['組織貢献',20],['行動評価',15],['挑戦・改善',10]]],
+  commonP:['共通評価基準（パート）',[['業務遂行能力',25],['業務品質・成果',25],['主体性・責任感',20],['チーム・組織貢献',15],['成長・改善',15]]],
+};
+const JOBS = [['事務','jimu'],['SE','se'],['介護','kaigo'],['看護','kango'],['リハ','reha'],['管理職','kanri']];
+const CAREERS = ['現等級で専門性を高めたい','上位等級を目指したい','スペシャリストを目指したい','リーダー等の役割に挑戦したい','正社員転換を希望・検討したい（パートのみ）','異動・職種変更を相談したい','その他'];
+const PART_ONLY = CAREERS[4];
+const LINES = {q1:4,q2:3,q3:3,q5:2,q6:1};
+const STEPS = [...document.querySelectorAll('.step')];
+
+/* ================= State ================= */
+const blank = () => ({periodFrom:'',periodTo:'',dept:'',name:'',evalDate:'',empType:'',job:'',gradeType:'',gradeG:'',gradeGo:'',gradeP:'',role:'',
+  q1:'',q2:'',q3:'',criteria:'',ratings:Array.from({length:5},()=>({score:'',points:'',reason:''})),q5:'',q6:'',career:[],careerOther:'',careerNote:'',signDate:'',signMode:'paper',signImg:''});
+const store = {
+  load(){ try{ const s = JSON.parse(localStorage.getItem(STORAGE_KEY)); return s ? sanitize(s) : null; }catch{ return null; } },
+  save(d){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); return true; }catch{ return false; } },
+  clear(){ try{ localStorage.removeItem(STORAGE_KEY); }catch{} }
+};
+/* Accept only known keys / types (safe import) */
+function sanitize(src){
+  const d = blank();
+  if (!src || typeof src !== 'object') return d;
+  for (const k of Object.keys(d)) {
+    const v = src[k];
+    if (typeof d[k] === 'string' && typeof v === 'string') d[k] = k === 'signImg' ? v : v.slice(0, 5000);
+    else if (typeof d[k] === 'boolean') d[k] = v === true;
+  }
+  if (Array.isArray(src.career)) d.career = src.career.filter(v => CAREERS.includes(v));
+  if (Array.isArray(src.ratings)) src.ratings.slice(0,5).forEach((r,i) => {
+    if (r && typeof r === 'object') {
+      d.ratings[i].score = ['1','2','3','4','5'].includes(String(r.score)) ? String(r.score) : '';
+      d.ratings[i].points = /^\d{1,3}$/.test(String(r.points)) ? String(r.points) : '';
+      d.ratings[i].reason = typeof r.reason === 'string' ? r.reason.slice(0,2000) : '';
+    }
+  });
+  if (d.criteria && !CRITERIA[d.criteria]) d.criteria = '';
+  if (src.signPrint === true && !src.signMode) d.signMode = 'print';
+  if (!['draw','paper','print'].includes(d.signMode)) d.signMode = 'paper';
+  if (!/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(d.signImg) || d.signImg.length > 400000) d.signImg = '';
+  return d;
+}
+let state = store.load() || blank();
+let step = 0;
+
+/* ================= Utils ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const jpDate = v => { if (!/^\d{4}-\d{2}(-\d{2})?$/.test(v || '')) return esc(v); const [y,m,d] = v.split('-').map(Number); return d ? `${y}年${m}月${d}日` : `${y}年${m}月`; };
+const box = on => `<span class="s-box">${on ? '■' : '□'}</span>`;
+const today = () => { const t = new Date(); return new Date(t - t.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+const chip = (type, name, value, label, checked) =>
+  `<label><input type="${type}" name="${name}" value="${esc(value)}" ${checked ? 'checked' : ''}>${esc(label)}</label>`;
+const defaultCriteria = () => {
+  const j = JOBS.find(([l]) => l === state.job);
+  if (j && !(j[1] === 'kanri' && state.empType === 'パートタイマー等')) return j[1];
+  return state.empType === 'パートタイマー等' ? 'commonP' : state.empType ? 'commonF' : '';
+};
+
+/* ================= Component: signature pad ================= */
+const signPad = (() => {
+  const cv = document.getElementById('signPad'), ctx = cv.getContext('2d');
+  let drawing = false, last = null, dirty = false;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  const clear = () => ctx.clearRect(0, 0, cv.width, cv.height);
+  function load(){
+    clear();
+    if (!state.signImg) return;
+    const img = new Image(); img.onload = () => { clear(); ctx.drawImage(img, 0, 0, cv.width, cv.height); }; img.src = state.signImg;
+  }
+  cv.addEventListener('pointerdown', e => { drawing = true; last = pos(e); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+  cv.addEventListener('pointermove', e => {
+    if (!drawing) return;
+    const p = pos(e);
+    ctx.lineWidth = 6; ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+    ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke();
+    last = p; dirty = true;
+  });
+  const end = () => { if (!drawing) return; drawing = false; if (dirty) { state.signImg = cv.toDataURL('image/png'); dirty = false; persist(); } };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  document.getElementById('btnSignClear').onclick = () => { clear(); state.signImg = ''; persist(); };
+  return {load};
+})();
+
+/* ================= Persist ================= */
+let saveTimer;
+function persist(){
+  clearTimeout(saveTimer);
+  $('#saveState').textContent = '保存中…';
+  saveTimer = setTimeout(() => { $('#saveState').textContent = store.save(state) ? '自動保存済み' : '保存不可（ブラウザ設定）'; }, 300);
+}
+
+/* ================= Render: input UI ================= */
+function renderStatic(){
+  $('#stepNav').innerHTML = STEPS.map((s,i) => `<button type="button" data-step="${i}">${i+1}. ${s.dataset.title}</button>`).join('');
+  $('#scaleTbl').innerHTML = SCALE.map(([n,t]) => `<tr><td>${n}</td><td>${t}</td></tr>`).join('');
+  $('#f-criteria').innerHTML = '<option value="">選択してください</option>' + Object.entries(CRITERIA).map(([k,[l]]) => `<option value="${k}">${l}</option>`).join('');
+}
+function renderChoices(){
+  $('#jobChips').innerHTML = JOBS.map(([l]) => chip('radio','job',l,l,state.job===l)).join('');
+  const part = state.empType === 'パートタイマー等';
+  $('#careerChips').innerHTML = CAREERS.map(c => chip('checkbox','career',c,c,state.career.includes(c))).join('');
+  $$('#careerChips label').forEach(l => l.classList.toggle('disabled', !part && $('input', l).value === PART_ONLY));
+  $$('#jobChips label').forEach(l => l.classList.toggle('disabled', part && $('input', l).value === '管理職'));
+  $('#careerOtherBox').style.display = state.career.includes('その他') ? '' : 'none';
+  $('#gradeG').style.display = state.gradeType === 'G' ? '' : 'none';
+  $('#gradeP').style.display = state.gradeType === 'P' ? '' : 'none';
+  $('#signBox').style.display = state.signMode === 'draw' ? '' : 'none';
+  $('#signHint').textContent = {draw:'下の枠に指（スマホ）やマウス（PC）でサインしてください。PDFの署名欄に反映されます。',
+    paper:'PDFの署名欄は空欄で出力されます。印刷してからペンで署名してください。',
+    print:'PDFの署名欄に氏名（基本情報で入力したもの）が文字で入ります。'}[state.signMode];
+  if (state.signMode === 'draw') signPad.load();
+}
+function $$(s, r = document){ return [...r.querySelectorAll(s)]; }
+const ptsLabel = (r, pt) => r.points === '' ? '未採点' : `${r.points} / ${pt}点`;
+function totals(){
+  const c = CRITERIA[state.criteria]; if (!c) return null;
+  return {got: state.ratings.reduce((a, r) => a + (+r.points || 0), 0), max: c[1].reduce((a, [, pt]) => a + pt, 0),
+          done: state.ratings.every(r => r.points !== '')};
+}
+function updatePts(i){
+  const c = CRITERIA[state.criteria]; if (!c) return;
+  const r = state.ratings[i], o = $(`#pts${i}`), sl = $(`[data-pts="${i}"]`);
+  if (sl && r.points !== '') sl.value = r.points;
+  if (o) { o.textContent = ptsLabel(r, c[1][i][1]); o.classList.toggle('unset', r.points === ''); }
+  const t = totals(); $('#ptsTotal').textContent = `${t.got} / ${t.max}点${t.done ? '' : '（未採点あり）'}`;
+}
+function renderRatings(){
+  const c = CRITERIA[state.criteria];
+  if (!c) { $('#rateList').innerHTML = '<p class="notice">基本情報で「雇用区分」「職種」を選ぶと評価項目が表示されます。</p>'; return; }
+  $('#rateList').innerHTML = c[1].map(([name,pt],i) => {
+    const r = state.ratings[i];
+    if (r.points !== '' && +r.points > pt) r.points = String(pt);
+    return `<div class="rate-item"><h3>${'①②③④⑤'[i]} ${esc(name)} <small>（${pt}点）</small></h3>
+      <div class="rates" role="radiogroup" aria-label="${esc(name)}">${SCALE.map(([n,,s]) =>
+        `<label><input type="radio" name="rate${i}" data-rate="${i}" value="${n}" ${r.score==n?'checked':''}><b>${n}</b>${s}</label>`).join('')}</div>
+      <div class="pts"><span>自己採点</span><input type="range" min="0" max="${pt}" step="1" value="${r.points === '' ? 0 : r.points}" data-pts="${i}" aria-label="${esc(name)} 自己採点（${pt}点満点）"><output id="pts${i}" class="${r.points === '' ? 'unset' : ''}">${ptsLabel(r, pt)}</output></div>
+      <textarea data-reason="${i}" placeholder="具体的な実績・根拠" style="min-height:80px">${esc(r.reason)}</textarea></div>`;
+  }).join('') + '<div class="total"><span>自己採点 合計</span><span id="ptsTotal"></span></div>';
+  updatePts(0);
+}
+function bindValues(){
+  $$('[data-k]').forEach(el => {
+    const v = state[el.dataset.k];
+    if (el.type === 'radio') el.checked = el.value === v;
+    else if (el.type === 'checkbox') el.checked = !!v;
+    else el.value = v ?? '';
+  });
+  $$('textarea[data-max]').forEach(updateCount);
+}
+function updateCount(t){
+  let c = t.nextElementSibling;
+  if (!c || !c.classList.contains('count')) { c = document.createElement('div'); c.className = 'count'; t.after(c); }
+  const n = t.value.length, max = +t.dataset.max;
+  c.textContent = `${n} 文字（目安 ${max} 文字）`;
+  c.style.color = n > max ? 'var(--warn)' : '';
+}
+
+/* ================= Validation ================= */
+function checks(){
+  const c = CRITERIA[state.criteria];
+  const list = [
+    ['評価期間', state.periodFrom && state.periodTo],
+    ['所属', state.dept.trim()], ['氏名', state.name.trim()], ['評価日', state.evalDate],
+    ['雇用区分', state.empType], ['職種', state.job],
+    ['1. 成果', state.q1.trim()], ['2. 成長', state.q2.trim()], ['3. 課題', state.q3.trim()],
+    ['4. 評価基準の選択', c],
+    ...[0,1,2,3,4].map(i => [`4. ${'①②③④⑤'[i]} 段階・自己採点・根拠`, state.ratings[i].score && state.ratings[i].points !== '' && state.ratings[i].reason.trim()]),
+    ['5. 目標', state.q5.trim()], ['7. キャリア希望', state.career.length],
+  ];
+  if (state.job === '管理職' && state.empType === 'パートタイマー等') list.push(['管理職評価は正社員のみ', false]);
+  if (state.signMode === 'draw') list.push(['手書きサイン', state.signImg]);
+  return list;
+}
+
+/* ================= Render: company sheet ================= */
+function lines(text, n){ return `<div class="s-lines" style="min-height:calc(var(--lh)*${n})">${esc(text)}</div>`; }
+function page(inner){ return `<div class="page">${inner}<div class="pfoot">${COMPANY}｜人事評価運用セット Ver.2.0</div></div>`; }
+function renderSheet(){
+  const s = state, c = CRITERIA[s.criteria];
+  const grade = `${box(s.gradeType==='G')} G <span class="s-ul">${esc(s.gradeType==='G'?s.gradeG:'')}</span> - <span class="s-ul">${esc(s.gradeType==='G'?s.gradeGo:'')}</span> 号俸　${box(s.gradeType==='P')} P <span class="s-ul">${esc(s.gradeType==='P'?s.gradeP:'')}</span>`;
+  const p1 = `
+    <p class="s-co">${COMPANY}</p><p class="s-title">自己評価シート Ver.2.0</p>
+    <p class="s-sub">正社員・パートタイマー等 共通｜現行人事制度対応</p><div class="s-band"></div>
+    <table class="s-tbl s-info">
+      <tr><th>評価期間</th><td>${jpDate(s.periodFrom)} ～ ${jpDate(s.periodTo)}</td><th>所属</th><td>${esc(s.dept)}</td></tr>
+      <tr><th>氏名</th><td>${esc(s.name)}</td><th>評価日</th><td>${jpDate(s.evalDate) || '　　年　　月　　日'}</td></tr>
+      <tr><th>雇用区分</th><td>${['正社員','パートタイマー等'].map(v => `${box(s.empType===v)} ${v}`).join('　')}</td>
+          <th>職種</th><td>${JOBS.map(([l]) => `${box(s.job===l)}${l}`).join(' ')}</td></tr>
+      <tr><th>等級</th><td>${grade}</td><th>役職・役割</th><td>${esc(s.role)}</td></tr>
+    </table>
+    <p class="s-note">【記入の考え方】評価期間中の具体的な事実・行動を振り返り、成果だけでなく、成長・課題・組織への貢献を記入してください。パートタイマー等は、勤務日数・勤務時間・担当業務・業務機会の範囲を踏まえて振り返ります。</p>
+    <p class="s-h">1. この半年で最も成果を上げたこと・価値を提供できたこと</p>${lines(s.q1, LINES.q1)}
+    <p class="s-h">2. この半年で成長したこと・できるようになったこと</p>${lines(s.q2, LINES.q2)}
+    <p class="s-h">3. 課題・改善したいこと</p>${lines(s.q3, LINES.q3)}`;
+  const tt = totals();
+  const rows = [0,1,2,3,4].map(i => {
+    const it = c ? c[1][i] : ['　',''], r = s.ratings[i];
+    return `<tr><td class="n">${'①②③④⑤'[i]}</td><td>${esc(it[0])}（${it[1]}点）</td>${
+      [5,4,3,2,1].map(n => `<td class="c">${box(r.score==n)}</td>`).join('')}<td class="c" style="font-size:9pt">${r.points === '' ? '' : `${r.points}<small>/${it[1]}</small>`}</td><td>${esc(r.reason).replace(/\n/g,'<br>')}</td></tr>`;
+  }).join('');
+  const career = CAREERS.map(v => `<span>${box(s.career.includes(v))} ${v}${v==='その他' ? '：' + esc(s.careerOther) : ''}</span>`).join(' ');
+  const p2 = `
+    <p class="s-h plain">評価尺度</p>
+    <table class="s-tbl s-scale"><colgroup><col style="width:16%"><col></colgroup><tr class="s-head"><th>段階</th><th>基準</th></tr>${SCALE.map(([n,t]) => `<tr><td>${n}</td><td>${t}</td></tr>`).join('')}</table>
+    <p class="s-h">4. 職種別自己評価</p>
+    <p class="s-small" style="margin-top:0">上記「職種別評価基準一覧」の該当職種にある①～⑤について、自己評価と具体的な根拠を記入してください。${c ? `（適用基準：${esc(c[0])}）` : ''}</p>
+    <table class="s-tbl s-eval">
+      <colgroup><col style="width:6%"><col style="width:24%"><col span="5" style="width:5.5%"><col style="width:10.5%"><col></colgroup>
+      <tr class="s-head"><th>No.</th><th>評価項目・配点</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>自己採点</th><th>具体的な実績・根拠</th></tr>${rows}
+      <tr><td colspan="7" style="text-align:right;font-weight:700;height:8mm">自己採点 合計</td><td class="c" style="font-size:10pt;font-weight:700">${tt && s.ratings.some(r => r.points !== '') ? `${tt.got}<small>/${tt.max}</small>` : ''}</td><td></td></tr></table>
+    <p class="s-h">5. 次の半年で挑戦したいこと・目標</p>${lines(s.q5, LINES.q5)}
+    <p class="s-h">6. 会社・上司に期待する支援、必要な研修・資格</p>${lines(s.q6, LINES.q6)}
+    <p class="s-h">7. キャリア希望・役割希望</p><div class="s-career">${career}</div>${lines(s.careerNote, 1)}`;
+  const keys = Object.keys(CRITERIA), pairs = [];
+  for (let i = 0; i < keys.length; i += 2) pairs.push(keys.slice(i, i+2));
+  const p3 = `
+    <p class="s-h">職種別評価基準一覧</p>
+    <p class="s-small" style="margin-top:0">該当する職種（管理職に任命された正社員は原則として「管理職」）の①～⑤を、評価欄の①～⑤に対応させて使用します。</p>
+    <table class="s-tbl s-crit">${pairs.map(p => `<tr>${p.map(k => `<td><b>${CRITERIA[k][0]}${k===s.criteria?' ◀ 適用':''}</b><ol>${CRITERIA[k][1].map(([n,pt]) => `<li>${n}（${pt}点）</li>`).join('')}</ol></td>`).join('')}</tr>`).join('')}</table>
+    <p class="s-small"><b>※ 職種別基準が定められている場合は職種別基準を優先します。管理職評価は、正社員人事制度上の管理職として任命された者に適用します。</b></p>
+    <p class="s-h plain" style="font-size:12pt">本人確認</p>
+    <p>本人署名：<span class="s-ul" style="min-width:60mm">${s.signMode === 'print' ? esc(s.name) : s.signMode === 'draw' && s.signImg ? `<img class="s-sign" src="${s.signImg}" alt="署名">` : ''}</span>　　記入日：${jpDate(s.signDate) || '＿＿年＿＿月＿＿日'}</p>`;
+  $('#sheet').innerHTML = page(p1) + page(p2) + page(p3);
+  $('#checkList').innerHTML = checks().map(([l, ok]) => `<li class="${ok ? 'ok' : 'ng'}">${esc(l)}${ok ? '' : '：未入力'}</li>`).join('');
+}
+
+/* ================= Navigation ================= */
+function go(i){
+  step = Math.max(0, Math.min(STEPS.length - 1, i));
+  STEPS.forEach((s, j) => s.classList.toggle('on', j === step));
+  $$('#stepNav button').forEach((b, j) => b.classList.toggle('on', j === step));
+  $('#btnPrev').style.visibility = step ? 'visible' : 'hidden';
+  $('#btnNext').textContent = step === STEPS.length - 1 ? 'PDFで保存' : '次へ';
+  if (STEPS[step].id === 'step-eval') renderRatings();
+  if (STEPS[step].id === 'step-preview') renderSheet();
+  window.scrollTo(0, 0);
+}
+
+/* ================= Events ================= */
+function onInput(e){
+  const t = e.target;
+  if (t.dataset.k) {
+    const k = t.dataset.k;
+    state[k] = t.type === 'checkbox' ? t.checked : t.value;
+    if (k === 'criteria') renderRatings();
+    if (k === 'empType' || k === 'gradeType' || k === 'signMode') {
+      if (k === 'empType') {
+        if (!state.gradeType) state.gradeType = state.empType === '正社員' ? 'G' : 'P';
+        if (state.empType !== 'パートタイマー等') state.career = state.career.filter(c => c !== PART_ONLY);
+        if (state.empType === 'パートタイマー等' && state.job === '管理職') state.job = '';
+        state.criteria = defaultCriteria(); bindValues();
+      }
+      renderChoices();
+    }
+  } else if (t.name === 'job') {
+    state.job = t.value; state.criteria = defaultCriteria(); bindValues();
+  } else if (t.name === 'career') {
+    state.career = $$('#careerChips input:checked').map(x => x.value); renderChoices();
+  } else if (t.dataset.rate) {
+    const r = state.ratings[t.dataset.rate];
+    r.score = t.value;
+    if (r.points === '') { r.points = String(Math.round(CRITERIA[state.criteria][1][t.dataset.rate][1] * t.value / 5)); updatePts(+t.dataset.rate); }
+  } else if (t.dataset.pts) {
+    state.ratings[t.dataset.pts].points = t.value; updatePts(+t.dataset.pts);
+  } else if (t.dataset.reason) {
+    state.ratings[t.dataset.reason].reason = t.value;
+  } else return;
+  if (t.dataset.max) updateCount(t);
+  persist();
+}
+function doPrint(){
+  renderSheet();
+  const prev = document.title;
+  document.title = `自己評価シート_${state.name || '未記入'}_${(state.evalDate || today()).replace(/-/g,'')}`;
+  window.print();
+  document.title = prev;
+}
+function exportJson(){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}));
+  a.download = `自己評価データ_${state.name || '未記入'}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function importJson(file){
+  if (!file) return;
+  if (file.size > 1e6) return alert('ファイルが大きすぎます。');
+  const fr = new FileReader();
+  fr.onload = () => {
+    try { state = sanitize(JSON.parse(fr.result)); refresh(); persist(); alert('読み込みました。'); }
+    catch { alert('読み込めませんでした（形式が違います）。'); }
+  };
+  fr.readAsText(file);
+}
+function refresh(){ bindValues(); renderChoices(); go(step); }
+
+document.addEventListener('input', onInput);
+document.addEventListener('change', onInput);
+$('#stepNav').addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) go(+b.dataset.step); });
+$('#btnPrev').onclick = () => go(step - 1);
+$('#btnNext').onclick = () => step === STEPS.length - 1 ? doPrint() : go(step + 1);
+$('#btnPrint').onclick = doPrint;
+$('#btnExport').onclick = exportJson;
+$('#btnImport').onclick = () => $('#fileImport').click();
+$('#fileImport').onchange = e => { importJson(e.target.files[0]); e.target.value = ''; };
+$('#btnClear').onclick = () => { if (confirm('入力内容をすべて消去します。よろしいですか？')) { store.clear(); state = blank(); refresh(); go(0); } };
+window.addEventListener('beforeprint', renderSheet);
+window.addEventListener('pagehide', () => store.save(state));
+document.addEventListener('visibilitychange', () => document.hidden && store.save(state));
+
+/* ================= Init ================= */
+if (!state.evalDate) state.evalDate = today();
+if (!state.signDate) state.signDate = today();
+renderStatic(); refresh(); go(0);
+})();
+</script>
+</body>
+</html>
