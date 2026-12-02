@@ -618,7 +618,7 @@ const pdfExport = (() => {
       catch (e) { if (e.name === 'AbortError') return 'cancel'; }
     }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([f], {type: "application/pdf"})); a.download = f.name; document.body.append(a); a.click(); a.remove();
+    a.href = URL.createObjectURL(f); a.download = f.name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     return 'download';
   }
@@ -629,16 +629,13 @@ const pdfExport = (() => {
     try {
       file = await build();
       ui(`PDFができました。\n${file.name}`, true);
-      bSave.textContent = '保存先を選んで保存';
     } catch {
       ui('PDFを作成できませんでした。\nインターネット接続を確認してもう一度お試しいただくか、印刷画面から「PDFに保存」してください。', false, true);
     }
   }
   bSave.onclick = async () => {   // separate tap = fresh user gesture (required by share / save dialog)
     const r = await save(file);
-    ui({saved: `保存しました。\n${file.name}`, cancel: `保存をキャンセルしました。\n${file.name}`, download: `ダウンロードフォルダに保存しました。\n${file.name}`}[r]
-       + '\n\n別の場所にも保存する場合は「もう一度保存」、内容を直す場合は「閉じる」で修正してから再度「PDFで保存」を押してください。', true);
-    bSave.textContent = r === 'cancel' ? '保存先を選んで保存' : 'もう一度保存';
+    ui({saved: '保存しました。', cancel: `保存をキャンセルしました。\n${file.name}`, download: `ダウンロードフォルダに保存しました。\n${file.name}`}[r], r === 'cancel');
   };
   bPrint.onclick = () => { dlg.close(); doPrint(); };
   $('#pdfClose').onclick = () => dlg.close();
